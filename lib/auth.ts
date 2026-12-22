@@ -11,7 +11,11 @@ export async function userEmailFromReq(req: NextRequest): Promise<string | null>
   const sb = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false } }
+    {
+      auth: { persistSession: false },
+      // Never let Next.js cache the token->user lookup (would be stale/wrong).
+      global: { fetch: (input, init) => fetch(input as RequestInfo, { ...(init || {}), cache: 'no-store' }) },
+    }
   );
   const { data, error } = await sb.auth.getUser(token);
   if (error || !data.user?.email) return null;

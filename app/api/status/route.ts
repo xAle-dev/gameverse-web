@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { userEmailFromReq, subStatus, findSubRow, rowIsActive } from '@/lib/auth';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,12 @@ export async function GET(req: NextRequest) {
       const email = await userEmailFromReq(req);
       info.emailFromReq = email;
       if (email) {
+        const admin = getSupabaseAdmin();
+        const norm = email.toLowerCase().trim();
+        const q1 = await admin.from('subscriptions').select('email,status,expires_at').eq('email', norm).limit(1);
+        info.q_basic = { found: !!q1.data?.length, error: q1.error?.message ?? null };
+        const q2 = await admin.from('subscriptions').select('email,status,plan_type,expires_at,device_uid').eq('email', norm).limit(1);
+        info.q_withDeviceUid = { found: !!q2.data?.length, error: q2.error?.message ?? null };
         const row = await findSubRow(email);
         info.rowFound = !!row;
         info.rowStatus = (row as { status?: string } | null)?.status ?? null;

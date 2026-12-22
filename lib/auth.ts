@@ -28,15 +28,36 @@ export async function findSubRow(email: string): Promise<any | null> {
   const norm = (email || '').toLowerCase().trim();
   if (!norm) return null;
   const admin = getSupabaseAdmin();
-  const cols = 'email,status,plan_type,expires_at,device_uid';
+  // Only columns that are guaranteed to exist. Selecting a non-existent
+  // column (e.g. device_uid) makes the WHOLE query error and return null,
+  // which silently locks everyone out.
+  const cols = 'email,status,plan_type,expires_at';
 
-  // Fast path: exact match on the normalized email (we store emails normalized).
+  // Fast path: exact match on the normalized email.
   const exact = await admin.from('subscriptions').select(cols).eq('email', norm).limit(1);
   if (exact.data && exact.data.length) return exact.data[0];
 
   // Fallback for any legacy row stored with different case/whitespace.
   const ci = await admin.from('subscriptions').select(cols).ilike('email', norm).limit(50);
   return (ci.data || []).find((r: { email?: string }) => (r.email || '').toLowerCase().trim() === norm) || null;
+}
+
+// Fetch a row's device_uid separately so a missing column can't break the
+// main lookup. Returns null if the column doesn't exist or the row is absent.
+export async function getDeviceUid(email: string): Promise<string | null> {
+  const norm = (email || '').toLowerCase().trim();
+  if (!norm) return null;
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from('subscriptions')
+      .select('device_uid')
+      .eq('email', norm)
+      .limit(1);
+    if (error) return null;
+    return (data?.[0] as { device_uid?: string } | undefined)?.device_uid ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function rowIsActive(row: any): boolean {

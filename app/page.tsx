@@ -49,6 +49,12 @@ export default function Page() {
       const d = await res.json();
       setAccess(d.active ? 'active' : 'none');
       setExpiresAt(d.expiresAt ?? null);
+      if (!d.active) {
+        try {
+          const dg = await fetch('/api/status?diag=gvdiag25', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
+          setError('DIAG ' + dg.status + ' ' + (await dg.text()));
+        } catch { /* ignore */ }
+      }
     } catch { setAccess('none'); }
   }, [token]);
 
@@ -142,6 +148,11 @@ export default function Page() {
   // ---------- SIGNED IN ----------
   return (
     <div className="wrap">
+      {error.startsWith('DIAG') && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999, background: '#0b0b0b', color: '#51ff9d', fontSize: 12, lineHeight: 1.4, padding: 10, wordBreak: 'break-all', fontFamily: 'monospace', borderBottom: '1px solid #333' }}>
+          {error}
+        </div>
+      )}
       <div className="mark"><span>GV</span></div>
       <h1 className="serif">Game Verse</h1>
       <div className="rule" />

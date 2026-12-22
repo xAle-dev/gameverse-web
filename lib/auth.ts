@@ -1,0 +1,52 @@
+import { NextRequest } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+
+// Verify the caller from their Supabase access token (Authorization: Bearer ...)
+// and return their lowercased email, or null if not signed in.
+export async function userEmailFromReq(req: NextRequest): Promise<string | null> {
+  const auth = req.headers.get('authorization') || '';
+  const token = auth.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  const sb = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false } }
+  );
+  const { data, error } = await sb.auth.getUser(token);
+  if (error || !data.user?.email) return null;
+  return data.user.email.toLowerCase().trim();
+}
+
+export interface SubStatus { active: boolean; expiresAt: string | null; planType: string | null }
+
+// Find the subscription row for an email (service role, bypasses RLS).
+// Match is case-insensitive and whitespace-tolerant, so a grant stored as
+// "Him@Gmail.com" / "him@gmail.com " still resolves for the signed-in user.
+// Returns the full row (with its real stored `email`) or null.
+export async function findSubRow(email: string): Promise<any | null> {
+  const norm = (email || '').toLowerCase().trim();
+  if (!norm) return null;
+  const { data } = await getSupabaseAdmin()
+    .from('subscriptions')
+    .select('*')
+    .ilike('email', `%${norm}%`);
+  return (data || []).find((r: any) => (r.email || '').toLowerCase().trim() === norm) || null;
+}
+
+export function rowIsActive(row: any): boolean {
+  if (!row) return false;
+  const status = (row.status || '').toString().toLowerCase().trim();
+  const notExpired = !row.expires_at || new Date(row.expires_at).getTime() > Date.now();
+  return status === 'active' && notExpired;
+}
+
+export async function subStatus(email: string): Promise<SubStatus> {
+  const row = await findSubRow(email);
+  if (!row) return { active: false, expiresAt: null, planType: null };
+  return {
+    active: rowIsActive(row),
+    expiresAt: row.expires_at ?? null,
+    planType: row.plan_type ?? null,
+  };
+}

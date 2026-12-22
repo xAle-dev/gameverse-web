@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { userEmailFromReq, subStatus, findSubRow, rowIsActive } from '@/lib/auth';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,14 @@ export async function GET(req: NextRequest) {
       info.getUserError = error?.message ?? null;
       info.hasEmail = !!data?.user?.email;
       if (data?.user?.email) {
+        const tokenNorm = data.user.email.toLowerCase().trim();
+        info.tokenEmail = tokenNorm; // the signed-in user's own email only
+        const admin = getSupabaseAdmin();
+        const localPart = tokenNorm.split('@')[0];
+        const exact = await admin.from('subscriptions').select('email', { count: 'exact', head: true }).eq('email', tokenNorm);
+        info.exactEqCount = exact.count ?? null;
+        const ilk = await admin.from('subscriptions').select('email', { count: 'exact', head: true }).ilike('email', `%${localPart}%`);
+        info.localPartMatchCount = ilk.count ?? null;
         const row = await findSubRow(data.user.email);
         info.rowFound = !!row;
         info.active = rowIsActive(row);

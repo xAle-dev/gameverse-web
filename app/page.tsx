@@ -148,6 +148,11 @@ export default function Page() {
   // ---------- SIGNED IN ----------
   return (
     <div className="wrap">
+      {error.startsWith('DIAG') && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999, background: '#0b0b0b', color: '#51ff9d', fontSize: 12, lineHeight: 1.4, padding: 10, wordBreak: 'break-all', fontFamily: 'monospace', borderBottom: '1px solid #333' }}>
+          {error}
+        </div>
+      )}
       <div className="mark"><span>GV</span></div>
       <h1 className="serif">Game Verse</h1>
       <div className="rule" />

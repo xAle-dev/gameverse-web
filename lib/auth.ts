@@ -27,11 +27,16 @@ export interface SubStatus { active: boolean; expiresAt: string | null; planType
 export async function findSubRow(email: string): Promise<any | null> {
   const norm = (email || '').toLowerCase().trim();
   if (!norm) return null;
-  const { data } = await getSupabaseAdmin()
-    .from('subscriptions')
-    .select('*')
-    .ilike('email', `%${norm}%`);
-  return (data || []).find((r: any) => (r.email || '').toLowerCase().trim() === norm) || null;
+  const admin = getSupabaseAdmin();
+  const cols = 'email,status,plan_type,expires_at,device_uid';
+
+  // Fast path: exact match on the normalized email (we store emails normalized).
+  const exact = await admin.from('subscriptions').select(cols).eq('email', norm).limit(1);
+  if (exact.data && exact.data.length) return exact.data[0];
+
+  // Fallback for any legacy row stored with different case/whitespace.
+  const ci = await admin.from('subscriptions').select(cols).ilike('email', norm).limit(50);
+  return (ci.data || []).find((r: { email?: string }) => (r.email || '').toLowerCase().trim() === norm) || null;
 }
 
 export function rowIsActive(row: any): boolean {

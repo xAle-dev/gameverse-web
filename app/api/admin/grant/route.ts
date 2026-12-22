@@ -28,7 +28,9 @@ export async function GET(req: NextRequest) {
     ? new Date(Date.now() - 60_000).toISOString()
     : new Date(Date.now() + days * 86_400_000).toISOString();
 
-  const { data, error } = await getSupabaseAdmin()
+  const admin = getSupabaseAdmin();
+
+  const wrote = await admin
     .from('subscriptions')
     .upsert(
       {
@@ -43,6 +45,22 @@ export async function GET(req: NextRequest) {
     .select('email,status,expires_at')
     .single();
 
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, action: revoke ? 'revoked' : 'granted', row: data });
+  // Independent fresh read — exactly how the live site looks the row up.
+  // If the write "succeeds" but this comes back empty, something on the
+  // table is deleting/overriding the row right after insert.
+  const fresh = await admin
+    .from('subscriptions')
+    .select('email,status,expires_at')
+    .eq('email', email)
+    .limit(1);
+
+  return NextResponse.json({
+    ok: !wrote.error,
+    action: revoke ? 'revoked' : 'granted',
+    wrote: wrote.data ?? null,
+    writeError: wrote.error?.message ?? null,
+    freshReadFound: !!(fresh.data && fresh.data.length),
+    freshRow: fresh.data?.[0] ?? null,
+    freshReadError: fresh.error?.message ?? null,
+  });
 }

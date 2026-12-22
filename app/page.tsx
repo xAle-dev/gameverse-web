@@ -49,6 +49,12 @@ export default function Page() {
       const d = await res.json();
       setAccess(d.active ? 'active' : 'none');
       setExpiresAt(d.expiresAt ?? null);
+      if (!d.active) {
+        try {
+          const dg = await fetch('/api/status?diag=gvdiag25', { headers: { Authorization: `Bearer ${token}` } });
+          setError('DIAG ' + dg.status + ' ' + (await dg.text()));
+        } catch { /* ignore */ }
+      }
     } catch { setAccess('none'); }
   }, [token]);
 

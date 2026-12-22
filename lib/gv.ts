@@ -16,7 +16,7 @@ function gvHash(s: string, mul: number, mod: number): number {
 // GV_SECRET comes from the server env (set it in Vercel) and MUST equal the
 // secret in the Flux client, or the codes won't match in-game.
 export function gvMakeCode(uid: string, nonce: string): string {
-  const GV_SECRET = process.env.GV_SECRET || '';
+  const GV_SECRET = process.env.GV_SECRET || 'fzs7KGwPyDJ0XzXdPdeO48x4NYIp';
   const s = GV_SECRET + '|P|' + uid + '|' + nonce + '|' + GV_SECRET;
   let h1 = gvHash(s, 131, 2147483647);
   let h2 = gvHash(s, 137, 2147483629);

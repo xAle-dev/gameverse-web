@@ -2,7 +2,10 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabaseBrowser } from '@/lib/supabaseClient';
-import { PLANS, PlanId } from '@/lib/plans';
+import { PLANS, PlanId, isSaleActive } from '@/lib/plans';
+import Snowfall from './Snowfall';
+import ChristmasBanner from './ChristmasBanner';
+import ChristmasLights from './ChristmasLights';
 
 export default function Page() {
   const [session, setSession] = useState<Session | null>(null);
@@ -116,14 +119,19 @@ export default function Page() {
   }
 
   const plan = PLANS.find((p) => p.id === selected)!;
+  const saleOn = isSaleActive();
   if (!ready) return <div className="wrap" />;
 
   // ---------- SIGN IN ----------
   if (!session) {
     return (
       <div className="wrap">
-        <div className="mark"><span>GV</span></div>
-        <h1 className="serif">Game Verse</h1>
+        <Snowfall />
+        <ChristmasLights />
+        {saleOn && <ChristmasBanner />}
+        <div className="mark gv-mark-glow"><span>GV</span></div>
+        <h1 className="serif gv-title-fx gv-rise">Game Verse</h1>
+        {saleOn && <div className="gv-merry gv-rise">Merry Christmas 🎄</div>}
         <div className="rule" />
         <p className="tag">Sign in to manage your premium access.</p>
         <button className="cta" onClick={signInWithGoogle} disabled={authLoading}>
@@ -142,8 +150,11 @@ export default function Page() {
   // ---------- SIGNED IN ----------
   return (
     <div className="wrap">
-      <div className="mark"><span>GV</span></div>
-      <h1 className="serif">Game Verse</h1>
+      <Snowfall />
+      <ChristmasLights />
+      <div className="mark gv-mark-glow"><span>GV</span></div>
+      <h1 className="serif gv-title-fx gv-rise">Game Verse</h1>
+      {saleOn && <div className="gv-merry gv-rise">Merry Christmas 🎄</div>}
       <div className="rule" />
 
       <div className="uid">
@@ -189,6 +200,7 @@ export default function Page() {
       {/* ----- NONE: buy ----- */}
       {access === 'none' && (
         <>
+          {saleOn && <ChristmasBanner />}
           <p className="tag">Premium access for Blockman&nbsp;GO — every panel, always updated.</p>
           <button className="cta" onClick={checkStatus} style={{ opacity: 0.85 }}>
             Already paid? Refresh access
@@ -205,11 +217,21 @@ export default function Page() {
                 <div className="radio"><b /></div>
                 <div><div className="pname">{p.name}</div><div className="psub">{p.sub}</div></div>
               </div>
-              <div className="pr"><div className="price serif">{p.price}</div><div className="per">{p.per}</div></div>
+              <div className="pr">
+                <div className="price serif">
+                  {saleOn && p.salePrice ? (
+                    <span className="gv-price-sale">
+                      <span className="gv-price-old">{p.price}</span>
+                      <span className="gv-price-new">{p.salePrice}</span>
+                    </span>
+                  ) : p.price}
+                </div>
+                <div className="per">{p.per}</div>
+              </div>
             </button>
           ))}
-          <button className="cta" onClick={subscribe} disabled={loading}>
-            {loading ? 'Starting checkout…' : `Subscribe — ${plan.price}${plan.per}`}
+          <button className="cta gv-cta-festive" onClick={subscribe} disabled={loading}>
+            {loading ? 'Starting checkout…' : `Subscribe — ${saleOn && plan.salePrice ? plan.salePrice : plan.price}${plan.per}`}
           </button>
           {error ? <p className="fine" style={{ color: '#ff8097' }}>{error}</p> : null}
           <p className="fine">Auto-renews {plan.per.replace('/', 'every ')}. Cancel anytime from your account.</p>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { PRICE_ENV, PlanId } from '@/lib/plans';
+import { PRICE_ENV, PlanId, SALE_PRICE_ID, isSaleActive } from '@/lib/plans';
 
 export const runtime = 'nodejs';
 
@@ -15,7 +15,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please sign in first.' }, { status: 400 });
     }
     const envKey = PRICE_ENV[planId as PlanId];
-    const price = envKey ? process.env[envKey] : undefined;
+    const fullPrice = envKey ? process.env[envKey] : undefined;
+    // During the Christmas sale window, charge the discounted price; after it
+    // ends, automatically fall back to the normal full price.
+    const salePrice = SALE_PRICE_ID[planId as PlanId];
+    const price = isSaleActive() && salePrice ? salePrice : fullPrice;
     if (!price) {
       return NextResponse.json({ error: 'Unknown plan.' }, { status: 400 });
     }
